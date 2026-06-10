@@ -1,0 +1,973 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>SEDS — Smart Emergency Dispatch System</title>
+<style>
+/* ── Reset & Variables ───────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg:        #0a0e1a;
+  --surface:   #111827;
+  --surface2:  #1a2235;
+  --border:    #1f2d42;
+  --accent:    #e63946;
+  --accent2:   #f4a261;
+  --blue:      #3b82f6;
+  --green:     #10b981;
+  --yellow:    #f59e0b;
+  --purple:    #8b5cf6;
+  --text:      #e2e8f0;
+  --muted:     #64748b;
+  --radius:    12px;
+  --shadow:    0 4px 24px rgba(0,0,0,.45);
+}
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Scrollbar ───────────────────────────────────────────── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ── Header ──────────────────────────────────────────────── */
+header {
+  background: linear-gradient(135deg, #0d1b2a 0%, #1a2235 100%);
+  border-bottom: 1px solid var(--border);
+  padding: 0 32px;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 1.25rem;
+  font-weight: 700;
+  letter-spacing: -.5px;
+}
+.logo-icon {
+  width: 36px; height: 36px;
+  background: var(--accent);
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+}
+.logo span { color: var(--accent); }
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+.status-dot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: .8rem;
+  color: var(--muted);
+}
+.dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  background: var(--green);
+  animation: pulse 2s infinite;
+}
+@keyframes pulse {
+  0%,100% { opacity: 1; box-shadow: 0 0 0 0 rgba(16,185,129,.4); }
+  50%      { opacity: .8; box-shadow: 0 0 0 6px rgba(16,185,129,0); }
+}
+
+/* ── Layout ──────────────────────────────────────────────── */
+.layout {
+  display: flex;
+  flex: 1;
+  overflow: hidden;
+}
+
+nav {
+  width: 220px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+  padding: 24px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+nav button {
+  width: 100%;
+  padding: 10px 14px;
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+  font-size: .9rem;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transition: all .15s;
+}
+nav button:hover { background: var(--surface2); color: var(--text); }
+nav button.active {
+  background: rgba(230,57,70,.12);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.nav-badge {
+  margin-left: auto;
+  background: var(--accent);
+  color: #fff;
+  font-size: .7rem;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 20px;
+  min-width: 22px;
+  text-align: center;
+}
+
+main {
+  flex: 1;
+  overflow-y: auto;
+  padding: 32px;
+}
+
+/* ── Pages ───────────────────────────────────────────────── */
+.page { display: none; }
+.page.active { display: block; }
+
+/* ── Section Header ──────────────────────────────────────── */
+.section-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 24px;
+}
+.section-title { font-size: 1.4rem; font-weight: 700; }
+.section-title small {
+  display: block;
+  font-size: .8rem;
+  color: var(--muted);
+  font-weight: 400;
+  margin-top: 2px;
+}
+
+/* ── Stat Cards ──────────────────────────────────────────── */
+.stat-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+  margin-bottom: 32px;
+}
+.stat-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+}
+.stat-card::before {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 3px;
+}
+.stat-card.red::before   { background: var(--accent); }
+.stat-card.blue::before  { background: var(--blue); }
+.stat-card.green::before { background: var(--green); }
+.stat-card.yellow::before{ background: var(--yellow); }
+.stat-card.purple::before{ background: var(--purple); }
+
+.stat-icon {
+  font-size: 28px;
+  margin-bottom: 10px;
+}
+.stat-value {
+  font-size: 2rem;
+  font-weight: 800;
+  line-height: 1;
+}
+.stat-label {
+  font-size: .78rem;
+  color: var(--muted);
+  margin-top: 4px;
+  text-transform: uppercase;
+  letter-spacing: .05em;
+}
+
+/* ── Card ────────────────────────────────────────────────── */
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 24px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow);
+}
+.card-title {
+  font-size: 1rem;
+  font-weight: 600;
+  margin-bottom: 18px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 12px;
+}
+
+/* ── Form ────────────────────────────────────────────────── */
+.form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+}
+@media(max-width:640px){ .form-grid { grid-template-columns: 1fr; } }
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.form-group.full { grid-column: 1 / -1; }
+
+label {
+  font-size: .8rem;
+  font-weight: 600;
+  color: var(--muted);
+  text-transform: uppercase;
+  letter-spacing: .06em;
+}
+input, select, textarea {
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 8px;
+  padding: 10px 14px;
+  font-size: .92rem;
+  width: 100%;
+  outline: none;
+  transition: border-color .15s;
+}
+input:focus, select:focus, textarea:focus {
+  border-color: var(--blue);
+}
+select option { background: var(--surface); }
+textarea { resize: vertical; min-height: 80px; }
+
+/* ── Buttons ─────────────────────────────────────────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 20px;
+  border: none;
+  border-radius: 8px;
+  font-size: .9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all .15s;
+  text-decoration: none;
+}
+.btn-primary {
+  background: var(--accent);
+  color: #fff;
+}
+.btn-primary:hover { background: #c8303c; transform: translateY(-1px); }
+
+.btn-secondary {
+  background: var(--surface2);
+  color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-secondary:hover { background: var(--border); }
+
+.btn-green  { background: var(--green);  color: #fff; }
+.btn-green:hover  { filter: brightness(1.1); }
+.btn-blue   { background: var(--blue);   color: #fff; }
+.btn-blue:hover   { filter: brightness(1.1); }
+.btn-yellow { background: var(--yellow); color: #000; }
+.btn-sm { padding: 6px 12px; font-size: .8rem; }
+
+/* ── Table ───────────────────────────────────────────────── */
+.table-wrap { overflow-x: auto; }
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .88rem;
+}
+th {
+  padding: 10px 14px;
+  text-align: left;
+  font-size: .75rem;
+  text-transform: uppercase;
+  letter-spacing: .06em;
+  color: var(--muted);
+  border-bottom: 1px solid var(--border);
+}
+td {
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(31,45,66,.5);
+  vertical-align: middle;
+}
+tr:last-child td { border-bottom: none; }
+tr:hover td { background: rgba(255,255,255,.02); }
+
+/* ── Badges ──────────────────────────────────────────────── */
+.badge {
+  display: inline-block;
+  padding: 3px 10px;
+  border-radius: 20px;
+  font-size: .75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.badge-pending    { background: rgba(245,158,11,.15); color: var(--yellow); }
+.badge-dispatched { background: rgba(59,130,246,.15); color: var(--blue); }
+.badge-resolved   { background: rgba(16,185,129,.15); color: var(--green); }
+.badge-available  { background: rgba(16,185,129,.15); color: var(--green); }
+.badge-cancelled  { background: rgba(100,116,139,.15); color: var(--muted); }
+.badge-progress   { background: rgba(139,92,246,.15); color: var(--purple); }
+
+/* ── Priority ────────────────────────────────────────────── */
+.priority-1 { color: var(--accent);  font-weight: 700; }
+.priority-2 { color: var(--yellow);  font-weight: 600; }
+.priority-3 { color: var(--blue);    }
+.priority-4 { color: var(--muted);   }
+
+/* ── Toast ───────────────────────────────────────────────── */
+#toast-container {
+  position: fixed;
+  bottom: 24px; right: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  z-index: 9999;
+}
+.toast {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-left: 4px solid var(--green);
+  border-radius: 10px;
+  padding: 14px 18px;
+  font-size: .9rem;
+  max-width: 360px;
+  box-shadow: var(--shadow);
+  animation: slideIn .3s ease;
+}
+.toast.error { border-left-color: var(--accent); }
+.toast.warn  { border-left-color: var(--yellow); }
+@keyframes slideIn {
+  from { transform: translateX(120%); opacity:0; }
+  to   { transform: translateX(0);    opacity:1; }
+}
+@keyframes slideOut {
+  to { transform: translateX(120%); opacity:0; }
+}
+
+/* ── Empty state ─────────────────────────────────────────── */
+.empty {
+  text-align: center;
+  padding: 60px 20px;
+  color: var(--muted);
+}
+.empty .empty-icon { font-size: 48px; margin-bottom: 12px; }
+.empty p { font-size: .9rem; }
+
+/* ── Loading spinner ─────────────────────────────────────── */
+.spinner {
+  width: 24px; height: 24px;
+  border: 3px solid var(--border);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin .7s linear infinite;
+  margin: 0 auto;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── Unit type chips ─────────────────────────────────────── */
+.unit-chip {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  padding: 3px 10px;
+  border-radius: 6px;
+  font-size: .8rem;
+}
+
+/* ── Timeline ────────────────────────────────────────────── */
+.timeline { display: flex; flex-direction: column; gap: 12px; }
+.tl-item {
+  display: flex; gap: 14px; align-items: flex-start;
+}
+.tl-dot {
+  width: 10px; height: 10px; border-radius: 50%;
+  background: var(--blue);
+  margin-top: 4px; flex-shrink: 0;
+}
+.tl-content { flex: 1; }
+.tl-time { font-size: .75rem; color: var(--muted); }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">
+    <div class="logo-icon">🚨</div>
+    SEDS <span>Emergency Dispatch</span>
+  </div>
+  <div class="header-right">
+    <div class="status-dot"><div class="dot"></div> System Online</div>
+    <button class="btn btn-secondary btn-sm" onclick="refreshAll()">↻ Refresh</button>
+  </div>
+</header>
+
+<div class="layout">
+  <nav>
+    <button class="active" onclick="showPage('dashboard', this)">📊 Dashboard</button>
+    <button onclick="showPage('emergencies', this)">🆘 Emergencies <span class="nav-badge" id="badge-pending">0</span></button>
+    <button onclick="showPage('report', this)">📋 Report Emergency</button>
+    <button onclick="showPage('units', this)">🚑 Rescue Units</button>
+    <button onclick="showPage('add-unit', this)">➕ Add Unit</button>
+    <button onclick="showPage('dispatch-logs', this)">📜 Dispatch Logs</button>
+  </nav>
+
+  <main>
+
+    <!-- ── Dashboard ──────────────────────────────────── -->
+    <div id="page-dashboard" class="page active">
+      <div class="section-header">
+        <div class="section-title">Dashboard <small>Real-time emergency overview</small></div>
+      </div>
+
+      <div class="stat-grid" id="stats-grid">
+        <div class="stat-card red">  <div class="stat-icon">🆘</div><div class="stat-value" id="stat-total">—</div><div class="stat-label">Total Emergencies</div></div>
+        <div class="stat-card yellow"><div class="stat-icon">⏳</div><div class="stat-value" id="stat-pending">—</div><div class="stat-label">Pending</div></div>
+        <div class="stat-card blue"> <div class="stat-icon">🚨</div><div class="stat-value" id="stat-dispatched">—</div><div class="stat-label">Dispatched</div></div>
+        <div class="stat-card green"><div class="stat-icon">✅</div><div class="stat-value" id="stat-resolved">—</div><div class="stat-label">Resolved</div></div>
+        <div class="stat-card purple"><div class="stat-icon">🚑</div><div class="stat-value" id="stat-units">—</div><div class="stat-label">Total Units</div></div>
+        <div class="stat-card green"><div class="stat-icon">🟢</div><div class="stat-value" id="stat-available">—</div><div class="stat-label">Units Available</div></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:24px;">
+        <div class="card">
+          <div class="card-title">⚡ Recent Emergencies</div>
+          <div id="recent-emergencies"><div class="spinner"></div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">🚑 Unit Status Summary</div>
+          <div id="unit-summary"><div class="spinner"></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Emergencies ──────────────────────────────── -->
+    <div id="page-emergencies" class="page">
+      <div class="section-header">
+        <div class="section-title">Emergency Requests <small>All reported incidents</small></div>
+        <button class="btn btn-secondary btn-sm" onclick="loadEmergencies()">↻ Refresh</button>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Location</th><th>Type</th><th>Priority</th>
+                <th>Status</th><th>Reporter</th><th>Reported</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="emergencies-tbody">
+              <tr><td colspan="8" style="text-align:center;padding:32px"><div class="spinner"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Report Emergency ──────────────────────────── -->
+    <div id="page-report" class="page">
+      <div class="section-header">
+        <div class="section-title">Report Emergency <small>Submit a new incident</small></div>
+      </div>
+      <div class="card">
+        <div class="card-title">🆘 New Emergency Incident Report</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Emergency Type *</label>
+            <select id="r-type">
+              <option value="">— Select Type —</option>
+              <option value="FIRE">🔥 Fire Emergency</option>
+              <option value="MEDICAL">🏥 Medical Emergency</option>
+              <option value="POLICE">👮 Police Emergency</option>
+              <option value="RESCUE">⛰️ Search & Rescue</option>
+              <option value="HAZMAT">☣️ Hazardous Materials</option>
+              <option value="FLOOD">🌊 Flood Emergency</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Priority Level *</label>
+            <select id="r-priority">
+              <option value="1">1 — Critical (Life threatening)</option>
+              <option value="2" selected>2 — High (Urgent)</option>
+              <option value="3">3 — Medium</option>
+              <option value="4">4 — Low (Non-urgent)</option>
+            </select>
+          </div>
+          <div class="form-group full">
+            <label>Location / Address *</label>
+            <input id="r-location" type="text" placeholder="e.g. 45 Park Avenue, Block 3"/>
+          </div>
+          <div class="form-group full">
+            <label>Description</label>
+            <textarea id="r-description" placeholder="Describe what happened…"></textarea>
+          </div>
+          <div class="form-group">
+            <label>Reporter Name</label>
+            <input id="r-name" type="text" placeholder="Full name"/>
+          </div>
+          <div class="form-group">
+            <label>Reporter Contact</label>
+            <input id="r-contact" type="text" placeholder="Phone or email"/>
+          </div>
+        </div>
+        <div style="margin-top:20px;display:flex;gap:12px;">
+          <button class="btn btn-primary" onclick="submitEmergency()">🚨 Submit Emergency Report</button>
+          <button class="btn btn-secondary" onclick="clearReportForm()">✕ Clear</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Units ────────────────────────────────────── -->
+    <div id="page-units" class="page">
+      <div class="section-header">
+        <div class="section-title">Rescue Units <small>Fleet management</small></div>
+        <button class="btn btn-secondary btn-sm" onclick="loadUnits()">↻ Refresh</button>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Unit Name</th><th>Category</th><th>Type</th>
+                <th>Status</th><th>Location</th><th>Personnel</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="units-tbody">
+              <tr><td colspan="8" style="text-align:center;padding:32px"><div class="spinner"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Add Unit ──────────────────────────────────── -->
+    <div id="page-add-unit" class="page">
+      <div class="section-header">
+        <div class="section-title">Add Rescue Unit <small>Register a new unit</small></div>
+      </div>
+      <div class="card">
+        <div class="card-title">🚑 New Rescue Unit Registration</div>
+        <div class="form-grid">
+          <div class="form-group">
+            <label>Unit Name *</label>
+            <input id="u-name" type="text" placeholder="e.g. Alpha-3 Ambulance"/>
+          </div>
+          <div class="form-group">
+            <label>Unit Type *</label>
+            <select id="u-type">
+              <option value="">— Select Type —</option>
+              <option value="AMBULANCE">🚑 Ambulance</option>
+              <option value="FIRE_TRUCK">🚒 Fire Truck</option>
+              <option value="POLICE_CAR">🚔 Police Car</option>
+              <option value="RESCUE_TEAM">⛑️ Rescue Team</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Base Location</label>
+            <input id="u-location" type="text" placeholder="e.g. North Station"/>
+          </div>
+        </div>
+        <div style="margin-top:20px;">
+          <button class="btn btn-green" onclick="addUnit()">➕ Register Unit</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── Dispatch Logs ──────────────────────────────── -->
+    <div id="page-dispatch-logs" class="page">
+      <div class="section-header">
+        <div class="section-title">Dispatch Logs <small>Audit trail of all dispatches</small></div>
+        <button class="btn btn-secondary btn-sm" onclick="loadLogs()">↻ Refresh</button>
+      </div>
+      <div class="card">
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th><th>Emergency</th><th>Unit Dispatched</th>
+                <th>Dispatched At</th><th>Outcome</th><th>Actions</th>
+              </tr>
+            </thead>
+            <tbody id="logs-tbody">
+              <tr><td colspan="6" style="text-align:center;padding:32px"><div class="spinner"></div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<div id="toast-container"></div>
+
+<script>
+// ── Config ────────────────────────────────────────────────
+const API = 'http://localhost:8080/api';
+
+// ── Navigation ────────────────────────────────────────────
+function showPage(name, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  if (btn) btn.classList.add('active');
+
+  if (name === 'dashboard')      loadDashboard();
+  if (name === 'emergencies')    loadEmergencies();
+  if (name === 'units')          loadUnits();
+  if (name === 'dispatch-logs')  loadLogs();
+}
+
+function refreshAll() {
+  loadDashboard();
+  toast('Data refreshed');
+}
+
+// ── API helpers ───────────────────────────────────────────
+async function api(path, method = 'GET', body = null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body) opts.body = JSON.stringify(body);
+  const res = await fetch(API + path, opts);
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({ message: res.statusText }));
+    throw new Error(err.message || res.statusText);
+  }
+  if (res.status === 204) return null;
+  return res.json();
+}
+
+// ── Toast ─────────────────────────────────────────────────
+function toast(msg, type = 'success') {
+  const c = document.getElementById('toast-container');
+  const t = document.createElement('div');
+  t.className = 'toast ' + (type === 'error' ? 'error' : type === 'warn' ? 'warn' : '');
+  t.textContent = msg;
+  c.appendChild(t);
+  setTimeout(() => {
+    t.style.animation = 'slideOut .3s ease forwards';
+    setTimeout(() => t.remove(), 300);
+  }, 3500);
+}
+
+// ── Formatting helpers ────────────────────────────────────
+function fmtDate(iso) {
+  if (!iso) return '—';
+  return new Date(iso).toLocaleString();
+}
+
+function statusBadge(s) {
+  const map = {
+    PENDING: 'badge-pending', DISPATCHED: 'badge-dispatched',
+    RESOLVED: 'badge-resolved', AVAILABLE: 'badge-available',
+    CANCELLED: 'badge-cancelled', IN_PROGRESS: 'badge-progress',
+    MAINTENANCE: 'badge-progress', ON_SCENE: 'badge-progress',
+    RETURNING: 'badge-pending'
+  };
+  return `<span class="badge ${map[s] || ''}">${s}</span>`;
+}
+
+function priorityLabel(p) {
+  const labels = { 1:'🔴 Critical', 2:'🟡 High', 3:'🔵 Medium', 4:'⚪ Low' };
+  return `<span class="priority-${p}">${labels[p] || p}</span>`;
+}
+
+const typeEmoji = {
+  FIRE:'🔥', MEDICAL:'🏥', POLICE:'👮', RESCUE:'⛰️', HAZMAT:'☣️', FLOOD:'🌊'
+};
+const unitEmoji = {
+  AMBULANCE:'🚑', FIRE_TRUCK:'🚒', POLICE_CAR:'🚔', RESCUE_TEAM:'⛑️'
+};
+
+// ── Dashboard ─────────────────────────────────────────────
+async function loadDashboard() {
+  try {
+    const [emergencies, units] = await Promise.all([
+      api('/emergencies/all'),
+      api('/units/all')
+    ]);
+
+    // Stats
+    const byStatus = s => emergencies.filter(e => e.status === s).length;
+    const uByStatus = s => units.filter(u => u.status === s).length;
+
+    document.getElementById('stat-total').textContent      = emergencies.length;
+    document.getElementById('stat-pending').textContent    = byStatus('PENDING');
+    document.getElementById('stat-dispatched').textContent = byStatus('DISPATCHED');
+    document.getElementById('stat-resolved').textContent   = byStatus('RESOLVED');
+    document.getElementById('stat-units').textContent      = units.length;
+    document.getElementById('stat-available').textContent  = uByStatus('AVAILABLE');
+
+    // Badge
+    document.getElementById('badge-pending').textContent = byStatus('PENDING');
+
+    // Recent emergencies
+    const recent = [...emergencies].slice(-5).reverse();
+    const reEl = document.getElementById('recent-emergencies');
+    if (recent.length === 0) {
+      reEl.innerHTML = '<div class="empty"><div class="empty-icon">📭</div><p>No emergencies yet</p></div>';
+    } else {
+      reEl.innerHTML = '<div class="timeline">' + recent.map(e => `
+        <div class="tl-item">
+          <div class="tl-dot" style="background:${e.status==='PENDING'?'#f59e0b':e.status==='DISPATCHED'?'#3b82f6':'#10b981'}"></div>
+          <div class="tl-content">
+            <div style="display:flex;justify-content:space-between;align-items:center;">
+              <strong>${typeEmoji[e.emergencyType] || '🆘'} ${e.location}</strong>
+              ${statusBadge(e.status)}
+            </div>
+            <div class="tl-time">${fmtDate(e.createdAt)}</div>
+          </div>
+        </div>`).join('') + '</div>';
+    }
+
+    // Unit summary
+    const uEl = document.getElementById('unit-summary');
+    const types = [...new Set(units.map(u => u.unitType))];
+    uEl.innerHTML = types.map(t => {
+      const all = units.filter(u => u.unitType === t);
+      const avail = all.filter(u => u.status === 'AVAILABLE').length;
+      const pct = all.length ? Math.round(avail / all.length * 100) : 0;
+      return `
+        <div style="margin-bottom:14px;">
+          <div style="display:flex;justify-content:space-between;font-size:.85rem;margin-bottom:5px;">
+            <span>${unitEmoji[t]||'🚗'} ${t.replace('_',' ')}</span>
+            <span style="color:var(--muted)">${avail}/${all.length} available</span>
+          </div>
+          <div style="background:var(--border);border-radius:4px;height:8px;overflow:hidden;">
+            <div style="width:${pct}%;height:100%;background:${pct>60?'var(--green)':pct>30?'var(--yellow)':'var(--accent)'};border-radius:4px;transition:width .4s;"></div>
+          </div>
+        </div>`;
+    }).join('') || '<div class="empty"><div class="empty-icon">🚗</div><p>No units registered</p></div>';
+
+  } catch(e) {
+    toast('Failed to load dashboard: ' + e.message, 'error');
+  }
+}
+
+// ── Emergencies ───────────────────────────────────────────
+async function loadEmergencies() {
+  const tbody = document.getElementById('emergencies-tbody');
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:32px"><div class="spinner"></div></td></tr>';
+  try {
+    const list = await api('/emergencies/all');
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8"><div class="empty"><div class="empty-icon">📭</div><p>No emergencies reported</p></div></td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(e => `
+      <tr>
+        <td><code>#${e.id}</code></td>
+        <td><strong>${e.location}</strong></td>
+        <td>${typeEmoji[e.emergencyType]||'🆘'} ${e.emergencyType}</td>
+        <td>${priorityLabel(e.priorityLevel)}</td>
+        <td>${statusBadge(e.status)}</td>
+        <td>${e.reporterName || '—'}</td>
+        <td style="font-size:.8rem;color:var(--muted)">${fmtDate(e.createdAt)}</td>
+        <td>
+          ${e.status === 'PENDING' ? `<button class="btn btn-primary btn-sm" onclick="dispatchEmergency(${e.id})">🚨 Dispatch</button>` : ''}
+          ${e.status === 'DISPATCHED' ? `<span style="color:var(--blue);font-size:.8rem">In progress…</span>` : ''}
+          ${e.status === 'RESOLVED' ? `<span style="color:var(--green);font-size:.8rem">✅ Done</span>` : ''}
+        </td>
+      </tr>`).join('');
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="8" style="color:var(--accent);padding:20px">${e.message}</td></tr>`;
+    toast(e.message, 'error');
+  }
+}
+
+async function dispatchEmergency(id) {
+  try {
+    const log = await api(`/dispatch/assign/${id}`, 'POST');
+    toast(`✅ Unit dispatched: ${log.rescueUnit?.unitName || 'Unit'}`);
+    loadEmergencies();
+    loadDashboard();
+  } catch(e) {
+    toast(e.message, 'error');
+  }
+}
+
+// ── Report Emergency ──────────────────────────────────────
+async function submitEmergency() {
+  const type     = document.getElementById('r-type').value;
+  const location = document.getElementById('r-location').value.trim();
+  const priority = document.getElementById('r-priority').value;
+  const desc     = document.getElementById('r-description').value.trim();
+  const name     = document.getElementById('r-name').value.trim();
+  const contact  = document.getElementById('r-contact').value.trim();
+
+  if (!type)     { toast('Please select an emergency type', 'warn'); return; }
+  if (!location) { toast('Please enter a location', 'warn'); return; }
+
+  try {
+    await api('/emergencies/report', 'POST', {
+      emergencyType: type, location, description: desc,
+      reporterName: name || 'Anonymous', reporterContact: contact,
+      priorityLevel: parseInt(priority)
+    });
+    toast('🚨 Emergency reported successfully!');
+    clearReportForm();
+    loadDashboard();
+    document.getElementById('badge-pending').textContent =
+      parseInt(document.getElementById('badge-pending').textContent || 0) + 1;
+  } catch(e) {
+    toast(e.message, 'error');
+  }
+}
+
+function clearReportForm() {
+  ['r-type','r-priority','r-location','r-description','r-name','r-contact']
+    .forEach(id => {
+      const el = document.getElementById(id);
+      if (el.tagName === 'SELECT') el.selectedIndex = el.id === 'r-priority' ? 1 : 0;
+      else el.value = '';
+    });
+}
+
+// ── Units ─────────────────────────────────────────────────
+async function loadUnits() {
+  const tbody = document.getElementById('units-tbody');
+  tbody.innerHTML = '<tr><td colspan="8" style="text-align:center;padding:32px"><div class="spinner"></div></td></tr>';
+  try {
+    const list = await api('/units/all');
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="8"><div class="empty"><div class="empty-icon">🚗</div><p>No units registered</p></div></td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(u => `
+      <tr>
+        <td><code>#${u.id}</code></td>
+        <td><strong>${u.unitName}</strong></td>
+        <td style="font-size:.82rem;color:var(--muted)">${u.unitCategory || u.unitType}</td>
+        <td><span class="unit-chip">${unitEmoji[u.unitType]||'🚗'} ${u.unitType.replace('_',' ')}</span></td>
+        <td>${statusBadge(u.status)}</td>
+        <td>${u.location || '—'}</td>
+        <td>${u.capacityPersonnel || '—'}</td>
+        <td>
+          ${u.status !== 'AVAILABLE' ? `<button class="btn btn-green btn-sm" onclick="setUnitAvailable(${u.id})">✓ Mark Available</button>` : '<span style="color:var(--green);font-size:.8rem">Ready</span>'}
+        </td>
+      </tr>`).join('');
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="8" style="color:var(--accent);padding:20px">${e.message}</td></tr>`;
+    toast(e.message, 'error');
+  }
+}
+
+async function setUnitAvailable(id) {
+  try {
+    await api(`/units/${id}/status`, 'PATCH', { status: 'AVAILABLE' });
+    toast('Unit marked as available');
+    loadUnits(); loadDashboard();
+  } catch(e) { toast(e.message, 'error'); }
+}
+
+// ── Add Unit ──────────────────────────────────────────────
+async function addUnit() {
+  const unitName = document.getElementById('u-name').value.trim();
+  const unitType = document.getElementById('u-type').value;
+  const location = document.getElementById('u-location').value.trim();
+
+  if (!unitName) { toast('Unit name is required', 'warn'); return; }
+  if (!unitType) { toast('Unit type is required', 'warn');  return; }
+
+  try {
+    const u = await api('/units/add', 'POST', {
+      unitName, unitType, location: location || 'Base Station'
+    });
+    toast(`✅ Unit "${u.unitName}" registered successfully!`);
+    document.getElementById('u-name').value = '';
+    document.getElementById('u-type').selectedIndex = 0;
+    document.getElementById('u-location').value = '';
+    loadDashboard();
+  } catch(e) {
+    toast(e.message, 'error');
+  }
+}
+
+// ── Logs ──────────────────────────────────────────────────
+async function loadLogs() {
+  const tbody = document.getElementById('logs-tbody');
+  tbody.innerHTML = '<tr><td colspan="6" style="text-align:center;padding:32px"><div class="spinner"></div></td></tr>';
+  try {
+    const list = await api('/dispatch/logs');
+    if (list.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="empty-icon">📜</div><p>No dispatch logs yet</p></div></td></tr>';
+      return;
+    }
+    tbody.innerHTML = list.map(l => `
+      <tr>
+        <td><code>#${l.id}</code></td>
+        <td>
+          <strong>${typeEmoji[l.emergencyRequest?.emergencyType]||'🆘'} ${l.emergencyRequest?.location || '—'}</strong>
+          <div style="font-size:.75rem;color:var(--muted)">${l.emergencyRequest?.emergencyType || ''}</div>
+        </td>
+        <td>
+          <strong>${unitEmoji[l.rescueUnit?.unitType]||'🚗'} ${l.rescueUnit?.unitName || '—'}</strong>
+          <div style="font-size:.75rem;color:var(--muted)">${l.rescueUnit?.unitType || ''}</div>
+        </td>
+        <td style="font-size:.82rem;color:var(--muted)">${fmtDate(l.createdAt)}</td>
+        <td>${l.outcome ? `<span style="color:var(--green)">${l.outcome}</span>` : statusBadge('DISPATCHED')}</td>
+        <td>
+          ${!l.outcome ? `<button class="btn btn-blue btn-sm" onclick="resolveLog(${l.id})">✓ Resolve</button>` : ''}
+        </td>
+      </tr>`).join('');
+  } catch(e) {
+    tbody.innerHTML = `<tr><td colspan="6" style="color:var(--accent);padding:20px">${e.message}</td></tr>`;
+    toast(e.message, 'error');
+  }
+}
+
+async function resolveLog(id) {
+  try {
+    await api(`/dispatch/resolve/${id}`, 'POST', { outcome: 'Resolved' });
+    toast('✅ Dispatch resolved, unit returned to service');
+    loadLogs(); loadDashboard();
+  } catch(e) {
+    toast(e.message, 'error');
+  }
+}
+
+// ── Init ──────────────────────────────────────────────────
+loadDashboard();
+</script>
+</body>
+</html>

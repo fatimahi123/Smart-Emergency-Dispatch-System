@@ -1,49 +1,49 @@
-//package com.seds.smartemergencydispatchsystem.entity;
-//
-//public class DispatchLog {
-//}
-
-
 package com.seds.smartemergencydispatchsystem.entity;
 
 import jakarta.persistence.*;
-import java.time.LocalDateTime;
 
+/**
+ * OOP Pillar: ENCAPSULATION + INHERITANCE
+ *
+ * Records the audit trail of every dispatch action.
+ * Inherits createdAt/updatedAt from BaseEntity.
+ */
 @Entity
 @Table(name = "dispatch_logs")
-public class DispatchLog {
+public class DispatchLog extends BaseEntity {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
-
-    @ManyToOne
-    @JoinColumn(name = "emergency_request_id")
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "emergency_request_id", nullable = false)
     private EmergencyRequest emergencyRequest;
 
-    @ManyToOne
-    @JoinColumn(name = "unit_id")
-    private Unit unit;
+    @ManyToOne(fetch = FetchType.EAGER)
+    @JoinColumn(name = "rescue_unit_id", nullable = false)
+    private RescueUnit rescueUnit;
 
-    private LocalDateTime dispatchTime;
+    @Column
+    private String notes;
+
+    @Column
+    private String outcome; // e.g. "Resolved", "Transferred", "Cancelled"
 
     public DispatchLog() {}
 
-    public DispatchLog(EmergencyRequest emergencyRequest, Unit unit, LocalDateTime dispatchTime) {
+    public DispatchLog(EmergencyRequest emergencyRequest, RescueUnit rescueUnit, String notes) {
         this.emergencyRequest = emergencyRequest;
-        this.unit = unit;
-        this.dispatchTime = dispatchTime;
+        this.rescueUnit = rescueUnit;
+        this.notes = notes;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
-
+    // --- Encapsulated Getters & Setters ---
     public EmergencyRequest getEmergencyRequest() { return emergencyRequest; }
     public void setEmergencyRequest(EmergencyRequest emergencyRequest) { this.emergencyRequest = emergencyRequest; }
 
-    public Unit getUnit() { return unit; }
-    public void setUnit(Unit unit) { this.unit = unit; }
+    public RescueUnit getRescueUnit() { return rescueUnit; }
+    public void setRescueUnit(RescueUnit rescueUnit) { this.rescueUnit = rescueUnit; }
 
-    public LocalDateTime getDispatchTime() { return dispatchTime; }
-    public void setDispatchTime(LocalDateTime dispatchTime) { this.dispatchTime = dispatchTime; }
+    public String getNotes() { return notes; }
+    public void setNotes(String notes) { this.notes = notes; }
+
+    public String getOutcome() { return outcome; }
+    public void setOutcome(String outcome) { this.outcome = outcome; }
 }
